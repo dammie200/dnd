@@ -171,6 +171,10 @@
               <select id="classSelect" name="characterClass"></select>
             </div>
             <div class="field">
+              <label for="subclassSelect">Subclass</label>
+              <select id="subclassSelect" name="subclass"></select>
+            </div>
+            <div class="field">
               <label for="speciesSelect">Species</label>
               <select id="speciesSelect" name="species"></select>
             </div>
@@ -185,9 +189,37 @@
             <div id="skillsContainer" class="grid-list"></div>
           </div>
           <div class="field">
+            <label>Ability scores</label>
+            <div class="hint">Gebruik de standaard array of vul je eigen rolls in (STR, DEX, CON, INT, WIS, CHA). Modifiers worden automatisch berekend.</div>
+            <div class="row">
+              <label class="pill-button"><input type="radio" name="abilityMode" value="auto" checked /> Standaard array en prioriteit op class</label>
+              <label class="pill-button"><input type="radio" name="abilityMode" value="custom" /> Ik vul mijn eigen scores in</label>
+            </div>
+            <div id="abilityInputs" class="row"></div>
+          </div>
+          <div class="field">
             <label>Bonus languages</label>
             <div class="hint" id="languageHint"></div>
             <div id="languageInputs" class="row"></div>
+          </div>
+          <div class="field">
+            <label>Wapens (startuitrusting)</label>
+            <div class="hint" id="weaponHint"></div>
+            <div id="weaponContainer" class="grid-list"></div>
+          </div>
+          <div class="field">
+            <label>Magie</label>
+            <div class="hint" id="magicHint"></div>
+            <div class="row">
+              <div class="field">
+                <label>Cantrips</label>
+                <div id="cantripContainer" class="grid-list"></div>
+              </div>
+              <div class="field">
+                <label>Spells</label>
+                <div id="spellContainer" class="grid-list"></div>
+              </div>
+            </div>
           </div>
           <div class="field">
             <label for="autoFill">
@@ -209,6 +241,11 @@
       let options = null;
       let selectedSkills = new Set();
       let backgroundSkills = [];
+      let selectedWeapons = new Set();
+      let selectedCantrips = new Set();
+      let selectedSpells = new Set();
+      let abilityMode = "auto";
+      let customAbilities = {};
 
       async function init() {
         const res = await fetch("/api/options");
@@ -216,9 +253,13 @@
         fillSelect("classSelect", options.classes);
         fillSelect("speciesSelect", options.species);
         fillSelect("backgroundSelect", options.backgrounds);
+        renderSubclassOptions();
         attachEvents();
         renderSkillOptions();
         renderLanguageInputs();
+        renderAbilityInputs();
+        renderWeapons();
+        renderMagic();
         updatePreview();
       }
 
@@ -226,13 +267,16 @@
         const el = document.getElementById(id);
         el.innerHTML = Object.keys(data)
           .sort()
-          .map((key) => `<option value="${key}">${key}</option>`) 
+          .map((key) => `<option value="${key}">${key}</option>`)
           .join("");
       }
 
       function attachEvents() {
         document.getElementById("classSelect").addEventListener("change", () => {
+          renderSubclassOptions();
           renderSkillOptions();
+          renderWeapons();
+          renderMagic();
           updatePreview();
         });
         document.getElementById("backgroundSelect").addEventListener("change", () => {
@@ -244,6 +288,20 @@
         document.getElementById("name").addEventListener("input", updatePreview);
         document.getElementById("level").addEventListener("input", updatePreview);
         document.getElementById("autoFill").addEventListener("change", updatePreview);
+        document.querySelectorAll('input[name="abilityMode"]').forEach((radio) =>
+          radio.addEventListener("change", (e) => {
+            abilityMode = e.target.value;
+            renderAbilityInputs();
+            updatePreview();
+          })
+        );
+      }
+
+      function renderSubclassOptions() {
+        const cls = document.getElementById("classSelect").value;
+        const subclasses = options.classes[cls]?.subclasses || [];
+        const el = document.getElementById("subclassSelect");
+        el.innerHTML = subclasses.map((sub) => `<option value="${sub}">${sub}</option>`).join("");
       }
 
       function renderSkillOptions() {
@@ -282,6 +340,32 @@
         });
       }
 
+      function renderAbilityInputs() {
+        const container = document.getElementById("abilityInputs");
+        if (abilityMode === "auto") {
+          container.innerHTML = `<div class="hint">De tool gebruikt de standard array (${options.standardArray.join(", ")}) en prioriteert primary/secondary abilities van je class.</div>`;
+          return;
+        }
+        container.innerHTML = options.abilities
+          .map((ability) => {
+            const value = customAbilities[ability] ?? "";
+            return `<div class="field"><label>${ability}</label><input data-ability="${ability}" type="number" min="3" max="18" value="${value}" placeholder="Bijv. 15" /></div>`;
+          })
+          .join("");
+        container.querySelectorAll("input[data-ability]").forEach((input) => {
+          input.addEventListener("input", (e) => {
+            const ability = e.target.getAttribute("data-ability");
+            const val = e.target.value;
+            if (val === "") {
+              delete customAbilities[ability];
+            } else {
+              customAbilities[ability] = parseInt(val, 10);
+            }
+            updatePreview();
+          });
+        });
+      }
+
       function renderLanguageInputs() {
         const background = document.getElementById("backgroundSelect").value;
         const required = options.backgrounds[background]?.languages || 0;
@@ -308,6 +392,98 @@
         container.querySelectorAll("input").forEach((input) => input.addEventListener("input", updatePreview));
       }
 
+      function renderWeapons() {
+        const cls = document.getElementById("classSelect").value;
+        const optionsForClass = options.classes[cls]?.weapon_options || [];
+        selectedWeapons = new Set(Array.from(selectedWeapons).filter((w) => optionsForClass.includes(w)));
+        const limit = Math.min(2, optionsForClass.length) || 1;
+        document.getElementById("weaponHint").textContent = `Kies tot ${limit} startwapen(en) die je class mag gebruiken.`;
+        const container = document.getElementById("weaponContainer");
+        container.innerHTML = optionsForClass
+          .map((weapon) => {
+            const checked = selectedWeapons.has(weapon) ? "checked" : "";
+            return `<label class="pill-button"><input type="checkbox" data-weapon="${weapon}" ${checked}/> ${weapon}</label>`;
+          })
+          .join("");
+        container.querySelectorAll("input[data-weapon]").forEach((input) => {
+          input.addEventListener("change", (e) => {
+            const weapon = e.target.getAttribute("data-weapon");
+            if (e.target.checked) {
+              if (selectedWeapons.size >= limit) {
+                e.target.checked = false;
+                return;
+              }
+              selectedWeapons.add(weapon);
+            } else {
+              selectedWeapons.delete(weapon);
+            }
+            updatePreview();
+          });
+        });
+      }
+
+      function renderMagic() {
+        const cls = document.getElementById("classSelect").value;
+        const cantripPool = options.cantrips?.[cls] || [];
+        const spellPool = options.spells?.[cls] || [];
+        const cantripLimit = options.classes[cls]?.cantrip_choices || 0;
+        const spellLimit = options.classes[cls]?.spell_choices || 0;
+        selectedCantrips = new Set(Array.from(selectedCantrips).filter((c) => cantripPool.includes(c)));
+        selectedSpells = new Set(Array.from(selectedSpells).filter((s) => spellPool.includes(s)));
+        document.getElementById("magicHint").textContent =
+          cantripLimit || spellLimit
+            ? `Je class start met ${cantripLimit} cantrip(s) en ${spellLimit} spell(s).`
+            : "Deze class heeft geen startcantrips of spells nodig.";
+
+        const cantripContainer = document.getElementById("cantripContainer");
+        cantripContainer.innerHTML = cantripPool
+          .map((name) => {
+            const checked = selectedCantrips.has(name) ? "checked" : "";
+            const disabled = cantripLimit === 0 ? "disabled" : "";
+            return `<label class="pill-button"><input type="checkbox" data-cantrip="${name}" ${checked} ${disabled}/> ${name}</label>`;
+          })
+          .join("");
+        cantripContainer.querySelectorAll("input[data-cantrip]").forEach((input) => {
+          input.addEventListener("change", (e) => {
+            const name = e.target.getAttribute("data-cantrip");
+            if (e.target.checked) {
+              if (selectedCantrips.size >= cantripLimit) {
+                e.target.checked = false;
+                return;
+              }
+              selectedCantrips.add(name);
+            } else {
+              selectedCantrips.delete(name);
+            }
+            updatePreview();
+          });
+        });
+
+        const spellContainer = document.getElementById("spellContainer");
+        spellContainer.innerHTML = spellPool
+          .map((name) => {
+            const checked = selectedSpells.has(name) ? "checked" : "";
+            const disabled = spellLimit === 0 ? "disabled" : "";
+            return `<label class="pill-button"><input type="checkbox" data-spell="${name}" ${checked} ${disabled}/> ${name}</label>`;
+          })
+          .join("");
+        spellContainer.querySelectorAll("input[data-spell]").forEach((input) => {
+          input.addEventListener("change", (e) => {
+            const name = e.target.getAttribute("data-spell");
+            if (e.target.checked) {
+              if (selectedSpells.size >= spellLimit) {
+                e.target.checked = false;
+                return;
+              }
+              selectedSpells.add(name);
+            } else {
+              selectedSpells.delete(name);
+            }
+            updatePreview();
+          });
+        });
+      }
+
       function collectLanguages() {
         const inputs = Array.from(document.querySelectorAll(".language-input"));
         return inputs
@@ -320,12 +496,20 @@
           name: document.getElementById("name").value || "New Hero",
           level: parseInt(document.getElementById("level").value || "1", 10),
           characterClass: document.getElementById("classSelect").value,
+          subclass: document.getElementById("subclassSelect").value,
           species: document.getElementById("speciesSelect").value,
           background: document.getElementById("backgroundSelect").value,
           autoFill: document.getElementById("autoFill").checked,
           skills: Array.from(selectedSkills),
           bonusLanguages: collectLanguages(),
+          weapons: Array.from(selectedWeapons),
+          cantrips: Array.from(selectedCantrips),
+          spells: Array.from(selectedSpells),
         };
+
+        if (abilityMode === "custom") {
+          payload.abilityScores = customAbilities;
+        }
 
         const res = await fetch("/api/build", {
           method: "POST",
@@ -337,20 +521,40 @@
       }
 
       function renderPreview(data) {
-        const abilities = options.abilities
-          .map((ability) => `${ability}: ${data.abilities?.[ability] ?? "-"}`)
+        const abilityLines = options.abilities
+          .map((ability) => {
+            const score = data.abilities?.[ability];
+            const mod = data.ability_modifiers?.[ability];
+            return `${ability}: ${score ?? "-"} (mod ${mod >= 0 ? "+" : ""}${mod ?? 0})`;
+          })
           .join("\n");
         const skills = (data.skills || []).map((skill) => `- ${skill}`).join("\n");
         const languages = (data.languages || []).map((lang) => `- ${lang}`).join("\n");
         const tools = (data.tools || []).map((tool) => `- ${tool}`).join("\n");
+        const profs = data.proficiencies
+          ? Object.entries(data.proficiencies)
+              .map(([key, list]) => `${key}: ${(list || []).join(", ") || "-"}`)
+              .join("\n")
+          : "";
+        const abilityMath = (data.ability_breakdown || []).map((line) => `  - ${line}`).join("\n");
+        const weapons = (data.weapons || []).map((w) => `- ${w}`).join("\n");
+        const cantrips = (data.cantrips || []).map((c) => `- ${c}`).join("\n");
+        const spells = (data.spells || []).map((s) => `- ${s}`).join("\n");
+        const traits = (data.traits || []).map((t) => `- ${t}`).join("\n");
+
         const lines = [
           `Naam: ${data.name}`,
-          `Class: ${data.character_class} (Level ${data.level})`,
-          `Species: ${data.species}`,
+          `Class: ${data.character_class} (${data.subclass}) Level ${data.level}`,
+          `Species: ${data.species} (${data.size || ""})`,
           `Background: ${data.background}`,
+          `Speed: ${data.speed || 0} ft | Initiative: ${data.initiative >= 0 ? "+" : ""}${data.initiative} | Armor Class: ${data.armor_class}`,
+          `Hit Points: ${data.hit_points} | Proficiency Bonus: +${data.proficiency_bonus}`,
           "",
           "Abilities:",
-          abilities,
+          abilityLines,
+          "",
+          "Ability math:",
+          abilityMath || "  - (vul ability scores in om de berekening te zien)",
           "",
           "Skills:",
           skills || "-",
@@ -360,6 +564,21 @@
         ];
         if (tools) {
           lines.push("", "Tools:", tools);
+        }
+        if (profs) {
+          lines.push("", "Proficiencies:", profs);
+        }
+        if (weapons) {
+          lines.push("", "Weapons:", weapons);
+        }
+        if (cantrips) {
+          lines.push("", "Cantrips:", cantrips);
+        }
+        if (spells) {
+          lines.push("", "Spells:", spells);
+        }
+        if (traits) {
+          lines.push("", "Traits:", traits);
         }
         document.getElementById("preview").textContent = lines.join("\n");
       }

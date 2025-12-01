@@ -18,10 +18,13 @@ Start de server en open de interface (standaard op http://127.0.0.1:5000):
 python web_app.py
 ```
 De pagina toont een visuele builder met:
-- Selecties voor class, species en background.
+- Selecties voor class, subclass, species en background.
 - Geldige class-skill checkboxes (background skills staan vast; extra keuzes worden begrensd).
+- Ability scores via standaard array of eigen rolls; modifiers en berekeningen worden getoond.
 - Inputs voor eventuele background-languages en automatische species-talen.
-- Live preview van abilities (standard array geprioriteerd op primary/secondary), skills, talen en tools.
+- Keuzes voor startwapens, proficiencies per class/background en species traits.
+- Cantrip- en spellselecties per class.
+- Live preview met AC, initiative, speed, size, hit points, proficiencies, wapens, cantrips, spells en traits.
 
 ## CLI gebruiken
 Voer de tool rechtstreeks uit met Python. Voor een snelle, slimme invulling met standaardwaarden kun je `--auto-fill` gebruiken:

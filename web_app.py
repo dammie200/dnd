@@ -6,7 +6,16 @@ from typing import Dict, List, Optional
 from flask import Flask, jsonify, render_template, request
 
 from dnd_core import CharacterBuilder
-from dnd_data import ABILITY_NAMES, BACKGROUND_DATA, CLASS_DATA, KNOWN_LANGUAGES, SPECIES_DATA, STANDARD_ARRAY
+from dnd_data import (
+    ABILITY_NAMES,
+    BACKGROUND_DATA,
+    CANTRIPS,
+    CLASS_DATA,
+    KNOWN_LANGUAGES,
+    SPECIES_DATA,
+    SPELLS,
+    STANDARD_ARRAY,
+)
 
 app = Flask(__name__)
 
@@ -26,6 +35,8 @@ def options():
             "species": SPECIES_DATA,
             "backgrounds": BACKGROUND_DATA,
             "languages": KNOWN_LANGUAGES,
+            "cantrips": CANTRIPS,
+            "spells": SPELLS,
         }
     )
 
@@ -42,6 +53,11 @@ def build_character():
         level=int(payload.get("level", 1)),
         provided_skills=_get_optional_list(payload, "skills"),
         bonus_languages=_get_optional_list(payload, "bonusLanguages"),
+        ability_scores=_get_optional_abilities(payload),
+        subclass=_get_optional_str(payload, "subclass"),
+        weapons=_get_optional_list(payload, "weapons"),
+        cantrips=_get_optional_list(payload, "cantrips"),
+        spells=_get_optional_list(payload, "spells"),
     )
     return jsonify(character.to_dict())
 
@@ -58,6 +74,19 @@ def _get_optional_list(data: Dict[str, object], key: str) -> Optional[List[str]]
     if isinstance(value, list):
         return [str(item) for item in value]
     return [str(value)]
+
+
+def _get_optional_abilities(data: Dict[str, object]) -> Optional[Dict[str, int]]:
+    value = data.get("abilityScores")
+    if not isinstance(value, dict):
+        return None
+    scores: Dict[str, int] = {}
+    for ability, raw in value.items():
+        try:
+            scores[str(ability).title()] = int(raw)
+        except (TypeError, ValueError):
+            continue
+    return scores or None
 
 
 if __name__ == "__main__":
