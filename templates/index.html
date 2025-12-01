@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D&D 2024 Character Builder</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #111827;
+        --accent: #a855f7;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #1f2937;
+      }
+      body {
+        margin: 0;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 20% 20%, #1f2937, #0f172a 40%),
+          radial-gradient(circle at 80% 0%, #1b1f3b, #0f172a 30%),
+          var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+      }
+      header {
+        padding: 24px 32px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: -0.5px;
+      }
+      .pill {
+        background: rgba(168, 85, 247, 0.12);
+        color: var(--accent);
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 12px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        padding: 0 32px 32px;
+      }
+      section {
+        background: rgba(17, 24, 39, 0.82);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      }
+      section h2 {
+        margin-top: 0;
+        letter-spacing: -0.3px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      label {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      input, select, textarea {
+        width: 100%;
+        background: #0b1220;
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+      textarea {
+        min-height: 120px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px 16px;
+      }
+      .pill-button {
+        border: 1px solid var(--border);
+        background: #0c1426;
+        color: var(--text);
+        border-radius: 12px;
+        padding: 10px 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: border 120ms ease, transform 120ms ease, background 120ms ease;
+      }
+      .pill-button input {
+        width: auto;
+        margin: 0;
+      }
+      .pill-button:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .preview {
+        background: #0b1220;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        padding: 16px;
+        white-space: pre-wrap;
+        font-family: "SFMono-Regular", Consolas, monospace;
+      }
+      .badge {
+        display: inline-block;
+        background: rgba(168, 85, 247, 0.16);
+        color: var(--accent);
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        margin-right: 6px;
+        margin-bottom: 6px;
+      }
+      .grid-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 8px;
+      }
+      @media (max-width: 960px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="pill">2024 rules</div>
+        <h1>Interactieve D&D Character Builder</h1>
+        <p class="hint">Kies class, species en background en vink geldige skills aan. De builder vult de rest slim aan.</p>
+      </div>
+    </header>
+    <main>
+      <section>
+        <h2>Maak keuzes</h2>
+        <form id="characterForm">
+          <div class="row">
+            <div class="field">
+              <label for="name">Naam</label>
+              <input id="name" name="name" value="New Hero" />
+            </div>
+            <div class="field">
+              <label for="level">Level</label>
+              <input id="level" name="level" type="number" min="1" value="1" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="classSelect">Class</label>
+              <select id="classSelect" name="characterClass"></select>
+            </div>
+            <div class="field">
+              <label for="speciesSelect">Species</label>
+              <select id="speciesSelect" name="species"></select>
+            </div>
+            <div class="field">
+              <label for="backgroundSelect">Background</label>
+              <select id="backgroundSelect" name="background"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Class skills</label>
+            <div class="hint" id="skillHint"></div>
+            <div id="skillsContainer" class="grid-list"></div>
+          </div>
+          <div class="field">
+            <label>Bonus languages</label>
+            <div class="hint" id="languageHint"></div>
+            <div id="languageInputs" class="row"></div>
+          </div>
+          <div class="field">
+            <label for="autoFill">
+              <span class="pill-button">
+                <input id="autoFill" type="checkbox" checked />
+                Smart auto-fill (aanbevolen)
+              </span>
+            </label>
+          </div>
+        </form>
+      </section>
+      <section>
+        <h2>Preview</h2>
+        <div class="hint">Automatische ability scores op basis van gekozen class met standard array.</div>
+        <div id="preview" class="preview">Kies opties om een preview te zien.</div>
+      </section>
+    </main>
+    <script>
+      let options = null;
+      let selectedSkills = new Set();
+      let backgroundSkills = [];
+
+      async function init() {
+        const res = await fetch("/api/options");
+        options = await res.json();
+        fillSelect("classSelect", options.classes);
+        fillSelect("speciesSelect", options.species);
+        fillSelect("backgroundSelect", options.backgrounds);
+        attachEvents();
+        renderSkillOptions();
+        renderLanguageInputs();
+        updatePreview();
+      }
+
+      function fillSelect(id, data) {
+        const el = document.getElementById(id);
+        el.innerHTML = Object.keys(data)
+          .sort()
+          .map((key) => `<option value="${key}">${key}</option>`) 
+          .join("");
+      }
+
+      function attachEvents() {
+        document.getElementById("classSelect").addEventListener("change", () => {
+          renderSkillOptions();
+          updatePreview();
+        });
+        document.getElementById("backgroundSelect").addEventListener("change", () => {
+          renderSkillOptions();
+          renderLanguageInputs();
+          updatePreview();
+        });
+        document.getElementById("speciesSelect").addEventListener("change", updatePreview);
+        document.getElementById("name").addEventListener("input", updatePreview);
+        document.getElementById("level").addEventListener("input", updatePreview);
+        document.getElementById("autoFill").addEventListener("change", updatePreview);
+      }
+
+      function renderSkillOptions() {
+        const cls = document.getElementById("classSelect").value;
+        const background = document.getElementById("backgroundSelect").value;
+        const allowed = options.classes[cls]?.skills || [];
+        const count = options.classes[cls]?.skill_choices || 0;
+        backgroundSkills = options.backgrounds[background]?.skills || [];
+        selectedSkills = new Set(backgroundSkills);
+
+        document.getElementById("skillHint").textContent = `Background geeft ${backgroundSkills.join(", ") || "geen"}. Kies ${count} extra class skills.`;
+
+        const container = document.getElementById("skillsContainer");
+        container.innerHTML = allowed
+          .map((skill) => {
+            const checked = backgroundSkills.includes(skill) ? "checked" : "";
+            const disabled = backgroundSkills.includes(skill) ? "disabled" : "";
+            return `<label class="pill-button"><input type="checkbox" data-skill="${skill}" ${checked} ${disabled}/> ${skill}</label>`;
+          })
+          .join("");
+
+        container.querySelectorAll("input[type=checkbox]").forEach((box) => {
+          box.addEventListener("change", (e) => {
+            const skill = e.target.getAttribute("data-skill");
+            if (e.target.checked) {
+              if (selectedSkills.size - backgroundSkills.length >= count) {
+                e.target.checked = false;
+                return;
+              }
+              selectedSkills.add(skill);
+            } else if (!backgroundSkills.includes(skill)) {
+              selectedSkills.delete(skill);
+            }
+            updatePreview();
+          });
+        });
+      }
+
+      function renderLanguageInputs() {
+        const background = document.getElementById("backgroundSelect").value;
+        const required = options.backgrounds[background]?.languages || 0;
+        const container = document.getElementById("languageInputs");
+        document.getElementById("languageHint").textContent = required
+          ? `Background vraagt ${required} extra taal/talen. Species geeft automatisch: ${ (options.species[document.getElementById("speciesSelect").value]?.languages || []).join(", ") }.`
+          : "Geen extra talen nodig. Species talen worden automatisch toegevoegd.";
+
+        container.innerHTML = required
+          ? Array.from({ length: required })
+              .map(
+                (_, idx) => `<div class="field"><label>Taal ${idx + 1}</label><input class="language-input" list="languageList" placeholder="Kies of typ een taal" /></div>`
+              )
+              .join("")
+          : "";
+
+        if (!document.getElementById("languageList")) {
+          const dataList = document.createElement("datalist");
+          dataList.id = "languageList";
+          dataList.innerHTML = options.languages.map((lang) => `<option value="${lang}"></option>`).join("");
+          document.body.appendChild(dataList);
+        }
+
+        container.querySelectorAll("input").forEach((input) => input.addEventListener("input", updatePreview));
+      }
+
+      function collectLanguages() {
+        const inputs = Array.from(document.querySelectorAll(".language-input"));
+        return inputs
+          .map((input) => input.value.trim())
+          .filter(Boolean);
+      }
+
+      async function updatePreview() {
+        const payload = {
+          name: document.getElementById("name").value || "New Hero",
+          level: parseInt(document.getElementById("level").value || "1", 10),
+          characterClass: document.getElementById("classSelect").value,
+          species: document.getElementById("speciesSelect").value,
+          background: document.getElementById("backgroundSelect").value,
+          autoFill: document.getElementById("autoFill").checked,
+          skills: Array.from(selectedSkills),
+          bonusLanguages: collectLanguages(),
+        };
+
+        const res = await fetch("/api/build", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        renderPreview(data);
+      }
+
+      function renderPreview(data) {
+        const abilities = options.abilities
+          .map((ability) => `${ability}: ${data.abilities?.[ability] ?? "-"}`)
+          .join("\n");
+        const skills = (data.skills || []).map((skill) => `- ${skill}`).join("\n");
+        const languages = (data.languages || []).map((lang) => `- ${lang}`).join("\n");
+        const tools = (data.tools || []).map((tool) => `- ${tool}`).join("\n");
+        const lines = [
+          `Naam: ${data.name}`,
+          `Class: ${data.character_class} (Level ${data.level})`,
+          `Species: ${data.species}`,
+          `Background: ${data.background}`,
+          "",
+          "Abilities:",
+          abilities,
+          "",
+          "Skills:",
+          skills || "-",
+          "",
+          "Languages:",
+          languages || "-",
+        ];
+        if (tools) {
+          lines.push("", "Tools:", tools);
+        }
+        document.getElementById("preview").textContent = lines.join("\n");
+      }
+
+      init();
+    </script>
+  </body>
+</html>
